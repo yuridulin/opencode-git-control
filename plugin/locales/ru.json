@@ -2,6 +2,10 @@
   "panel.title": "Git",
   "panel.description": "Граф коммитов, ветки, merge/push и изменения",
 
+  "header.git": "Git",
+  "header.files": "Файлы",
+  "header.browser": "Браузер",
+
   "command.open": "Git Control: Открыть панель",
   "command.fetch": "Git Control: Fetch (догрузить коммиты)",
   "command.pull": "Git Control: Pull (забрать из upstream)",

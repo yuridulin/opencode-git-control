@@ -2,6 +2,10 @@
   "panel.title": "Git",
   "panel.description": "Commit graph, branches, merge/push, and staging",
 
+  "header.git": "Git",
+  "header.files": "Files",
+  "header.browser": "Browser",
+
   "command.open": "Git Control: Open panel",
   "command.fetch": "Git Control: Fetch all remotes",
   "command.pull": "Git Control: Pull from upstream",

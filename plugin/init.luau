@@ -47,6 +47,8 @@ local TAB_ITEM = table.freeze({
 return plugin.defineWindow(function(ctx)
 	local store = ctx:GetService("Store")
 	local diffSvc = ctx:GetService("Diff")
+	local commands = ctx:GetService("Commands")
+	local browser = ctx:GetService("Browser")
 
 	local env: state.Env = {
 		I18n = ctx:GetService("I18n"),
@@ -368,6 +370,87 @@ return plugin.defineWindow(function(ctx)
 					body,
 				})
 			end)
+		end,
+	})
+
+	-- Direct quick-access buttons in the session header (Git, Files, Browser).
+	ctx:AddSlot({
+		id = "quick-actions",
+		at = "session.header",
+		order = 20,
+		render = function(view, props)
+			local sid = props.sessionId
+			if not sid or sid == "" then
+				return nil
+			end
+			local gitVisible = env.Layout:PanelState("main", sid) == "visible"
+			local fileVisible = env.Layout:PanelState("file:main", sid) == "visible"
+			local browserAvail = browser:Available()
+			local browserSelected = if browserAvail then browser:Selected(sid) else nil
+
+			local buttons: { UiNode } = {
+				ui.iconButton({
+					key = "quick-git",
+					icon = "git-branch",
+					label = env.I18n:T("header.git"),
+					help = env.I18n:T("header.git"),
+					keybind = "git-control.open",
+					size = "small",
+					variant = "ghost",
+					pressed = gitVisible,
+					onPress = view:Handler(function()
+						env.Layout:TogglePanel("main", { sessionId = sid })
+					end),
+				}),
+				ui.iconButton({
+					key = "quick-files",
+					icon = "folder",
+					label = env.I18n:T("header.files"),
+					help = env.I18n:T("header.files"),
+					keybind = "file.browse",
+					size = "small",
+					variant = "ghost",
+					pressed = fileVisible,
+					onPress = view:Handler(function()
+						if env.Layout:PanelState("file:main", sid) == "visible" then
+							env.Layout:HidePanel("file:main", { sessionId = sid })
+						elseif not commands:Run("file.browse") then
+							env.Layout:TogglePanel("file:main", { sessionId = sid, instance = "open" })
+						end
+					end),
+				}),
+			}
+
+			if browserAvail then
+				table.insert(
+					buttons,
+					ui.iconButton({
+						key = "quick-browser",
+						icon = "globe",
+						label = env.I18n:T("header.browser"),
+						help = env.I18n:T("header.browser"),
+						keybind = "browser.open",
+						size = "small",
+						variant = "ghost",
+						pressed = browserSelected ~= nil,
+						onPress = view:Handler(function()
+							local sel = browser:Selected(sid)
+							if sel then
+								env.Layout:HidePanel("browser:main", { sessionId = sid, instance = sel.Id })
+								return
+							end
+							local active = browser:Active(sid)
+							if active then
+								env.Layout:OpenPanel("browser:main", { sessionId = sid, instance = active.Id })
+							else
+								commands:Run("browser.open")
+							end
+						end),
+					})
+				)
+			end
+
+			return ui.row({ align = "center", gap = 2 }, buttons)
 		end,
 	})
 
