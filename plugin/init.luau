@@ -274,8 +274,17 @@ return plugin.defineWindow(function(ctx)
 				actions.refresh(env, dir, false)
 			end
 
+			local svgReady = 0
+			if env.TabStore:Get() == "graph" then
+				for _, img in repo.svgImages do
+					if env.Images:State(img).status == "ready" then
+						svgReady += 1
+					end
+				end
+			end
+
 			local memoKey = `git:{dir}`
-			local memoVersion = `{env.Changed:Version()}:{env.CommitEditor:Version()}:{env.FilterEditor:Version()}:{if env.Theme:IsDark() then "d" else "l"}:{env.I18n:Locale()}:{math.floor(props.width)}:{math.floor(props.height)}`
+			local memoVersion = `{env.Changed:Version()}:{env.CommitEditor:Version()}:{env.FilterEditor:Version()}:{if env.Theme:IsDark() then "d" else "l"}:{env.I18n:Locale()}:{math.floor(props.width)}:{math.floor(props.height)}:{svgReady}`
 
 			return view:Memo(memoKey, memoVersion, function()
 				local header = renderHeader(view, dir, repo)

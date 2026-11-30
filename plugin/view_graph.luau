@@ -373,19 +373,6 @@ function viewGraph.render(view: View, env: state.Env, sessionId: string, dir: st
 	})
 
 	local showGraph = filterText == ""
-	local listVersion = `{repo.graphVersion}:{if isDark then "d" else "l"}:{filterText}:{repo.selectedHash or ""}:{if compact then "c" else "w"}`
-	local rowVersions: { MemoVersion } = {}
-	for idx, item in filtered do
-		local imgStatus = ""
-		if showGraph then
-			local img = state.rowSvgImage(env, repo, item.origIdx, isDark)
-			if img then
-				imgStatus = env.Images:State(img).status
-			end
-		end
-		local sel = if repo.selectedHash == item.commit.hash then "1" else "0"
-		rowVersions[idx] = `{repo.graphVersion}:{sel}:{imgStatus}`
-	end
 
 	local listArea: UiNode
 	if #filtered == 0 then
@@ -393,64 +380,70 @@ function viewGraph.render(view: View, env: state.Env, sessionId: string, dir: st
 			ui.text(env.I18n:T("empty.noCommits"), { size = 12, color = "text-weaker" }),
 		})
 	else
+		local rowNodes = ui.each(
+			filtered,
+			function(item)
+				return item.commit.hash
+			end,
+			function(item)
+				local imgStatus = ""
+				if showGraph then
+					local img = state.rowSvgImage(env, repo, item.origIdx, isDark)
+					if img then
+						imgStatus = env.Images:State(img).status
+					end
+				end
+				local sel = if repo.selectedHash == item.commit.hash then "1" else "0"
+				return `{repo.graphVersion}:{if isDark then "d" else "l"}:{sel}:{if compact then "c" else "w"}:{if showGraph then "g" else "n"}:{imgStatus}`
+			end,
+			function(item)
+				local c = item.commit
+				local rowLayout = repo.layout.rows[item.origIdx]
+				local colorIdx = if rowLayout then rowLayout.color else 1
+				local laneHex = palette[((colorIdx - 1) % #palette) + 1]
+				local isSelected = repo.selectedHash == c.hash
+
+				local rowChildren: { UiNode } = {}
+				if showGraph then
+					local img = state.rowSvgImage(env, repo, item.origIdx, isDark)
+					if img then
+						table.insert(rowChildren, ui.image({ image = img, w = graphW, h = graph.ROW_HEIGHT }))
+					else
+						table.insert(rowChildren, ui.spacer({ w = graphW, h = graph.ROW_HEIGHT }))
+					end
+				end
+
+				if #c.refs > 0 then
+					local refNodes: { UiNode } = {}
+					for ri = 1, math.min(#c.refs, 4) do
+						table.insert(refNodes, refBadge(c.refs[ri], laneHex))
+					end
+					table.insert(rowChildren, ui.row({ gap = 4, align = "center" }, refNodes))
+				end
+
+				table.insert(rowChildren, ui.text(c.subject, SUBJECT))
+
+				if not compact then
+					table.insert(rowChildren, ui.text(c.author, META, { maxW = 110, truncate = true }))
+					table.insert(rowChildren, ui.text(state.formatRelativeDate(env, c.timestampMs), META, { w = 54, textAlign = "end" }))
+				end
+				table.insert(rowChildren, ui.text(c.short, HASH_TEXT))
+
+				return ui.frame(ROW_BASE, {
+					key = `commit:{c.hash}`,
+					selected = isSelected,
+					onPress = view:Handler(function()
+						actions.loadCommit(env, dir, c.hash)
+					end),
+					onContextMenu = view:Handler(function(ev)
+						openCommitMenu(env, dir, repo, c, ev.x, ev.y)
+					end),
+				}, rowChildren)
+			end
+		)
+
 		local listChildren: { UiNode } = {
-			ui.virtualList({
-				count = #filtered,
-				estimatedRowHeight = graph.ROW_HEIGHT,
-				version = listVersion,
-				rowVersions = rowVersions,
-				grow = 1,
-				w = "full",
-				rowKey = function(index: number): string
-					local entry = filtered[index]
-					return if entry then entry.commit.hash else tostring(index)
-				end,
-				renderRow = function(index: number): UiNode
-					local item = filtered[index]
-					local c = item.commit
-					local rowLayout = repo.layout.rows[item.origIdx]
-					local colorIdx = if rowLayout then rowLayout.color else 1
-					local laneHex = palette[((colorIdx - 1) % #palette) + 1]
-					local isSelected = repo.selectedHash == c.hash
-
-					local rowChildren: { UiNode } = {}
-					if showGraph then
-						local img = state.rowSvgImage(env, repo, item.origIdx, isDark)
-						if img then
-							table.insert(rowChildren, ui.image({ image = img, w = graphW, h = graph.ROW_HEIGHT }))
-						else
-							table.insert(rowChildren, ui.spacer({ w = graphW, h = graph.ROW_HEIGHT }))
-						end
-					end
-
-					if #c.refs > 0 then
-						local refNodes: { UiNode } = {}
-						for ri = 1, math.min(#c.refs, 4) do
-							table.insert(refNodes, refBadge(c.refs[ri], laneHex))
-						end
-						table.insert(rowChildren, ui.row({ gap = 4, align = "center" }, refNodes))
-					end
-
-					table.insert(rowChildren, ui.text(c.subject, SUBJECT))
-
-					if not compact then
-						table.insert(rowChildren, ui.text(c.author, META, { maxW = 110, truncate = true }))
-						table.insert(rowChildren, ui.text(state.formatRelativeDate(env, c.timestampMs), META, { w = 54, textAlign = "end" }))
-					end
-					table.insert(rowChildren, ui.text(c.short, HASH_TEXT))
-
-					return ui.frame(ROW_BASE, {
-						key = `commit:{c.hash}`,
-						selected = isSelected,
-						onPress = view:Handler(function()
-							actions.loadCommit(env, dir, c.hash)
-						end),
-						onContextMenu = view:Handler(function(ev)
-							openCommitMenu(env, dir, repo, c, ev.x, ev.y)
-						end),
-					}, rowChildren)
-				end,
-			}),
+			ui.col({ grow = 1, w = "full", scrollY = true }, rowNodes),
 		}
 
 		if repo.hasMore and filterText == "" then
