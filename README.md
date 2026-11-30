@@ -8,6 +8,7 @@
 - **Ветки (`Branches`)** — локальные ветки с `upstream` и счётчиками `↑N ↓M`, удалённые ветки, сгруппированные по remote; переключение (включая remote → local `--track`), создание, переименование, удаление (`-d` / `-D`), merge и fast-forward merge, «забрать из ветки» (fetch + merge), **push с выбором remote при нескольких remotes**.
 - **Изменения (`Changes`)** — баннер `MERGE_HEAD` с кнопкой прерывания merge, поле коммита (`Ctrl+Enter`) с опцией `Amend`, секции Conflicts / Staged / Unstaged, массовый и пофайловый stage/unstage/discard.
 - **Просмотр диффа** — использует встроенный в Rune нативный GPU `ui.diffView` через `Diff:FromFiles` (Split / Unified, развернуть контекст, открыть файл).
+- **Быстрые кнопки в шапке сессии** — прямые кнопки **Git**, **Файлы** и **Браузер** в `session.header` (открывают/переключают панели в один клик через `mode = "select"` без затирания чужих вкладок).
 - **Команды и шорткаты** — `Ctrl+Alt+G` (`Cmd+Alt+G` на macOS) открывает панель Git, плюс команды `Git: Fetch`, `Git: Pull`, `Git: Push`, `Git: Switch branch…` в Command Palette.
 
 ## Требования
