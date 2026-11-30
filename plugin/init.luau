@@ -47,7 +47,6 @@ local TAB_ITEM = table.freeze({
 return plugin.defineWindow(function(ctx)
 	local store = ctx:GetService("Store")
 	local diffSvc = ctx:GetService("Diff")
-	local commands = ctx:GetService("Commands")
 	local browser = ctx:GetService("Browser")
 
 	local env: state.Env = {
@@ -373,6 +372,29 @@ return plugin.defineWindow(function(ctx)
 		end,
 	})
 
+	-- Helpers to find existing file/browser tabs without replacing preview tabs.
+	local function findFileTab(sid: string): (string?, boolean)
+		local stored = env.Layout:StoredPanels(sid)
+		local bestInst: string? = nil
+		local visibleInst: string? = nil
+		for _, key in stored do
+			if string.sub(key, 1, 5) == "file:" then
+				local inst = string.sub(key, 6)
+				if env.Layout:PanelState(key, sid) == "visible" then
+					visibleInst = inst
+				end
+				-- Prefer an actual opened file (`//...`) over the transient `open` launcher.
+				if bestInst == nil or (bestInst == "open" and inst ~= "open") then
+					bestInst = inst
+				end
+			end
+		end
+		if visibleInst ~= nil then
+			return visibleInst, true
+		end
+		return bestInst, false
+	end
+
 	-- Direct quick-access buttons in the session header (Git, Files, Browser).
 	ctx:AddSlot({
 		id = "quick-actions",
@@ -384,7 +406,7 @@ return plugin.defineWindow(function(ctx)
 				return nil
 			end
 			local gitVisible = env.Layout:PanelState("main", sid) == "visible"
-			local fileVisible = env.Layout:PanelState("file:main", sid) == "visible"
+			local fileInst, fileVisible = findFileTab(sid)
 			local browserAvail = browser:Available()
 			local browserSelected = if browserAvail then browser:Selected(sid) else nil
 
@@ -399,7 +421,11 @@ return plugin.defineWindow(function(ctx)
 					variant = "ghost",
 					pressed = gitVisible,
 					onPress = view:Handler(function()
-						env.Layout:TogglePanel("main", { sessionId = sid })
+						if env.Layout:PanelState("main", sid) == "visible" then
+							env.Layout:HidePanel("main", { sessionId = sid })
+						else
+							env.Layout:OpenPanel("main", { sessionId = sid, mode = "select" })
+						end
 					end),
 				}),
 				ui.iconButton({
@@ -412,11 +438,13 @@ return plugin.defineWindow(function(ctx)
 					variant = "ghost",
 					pressed = fileVisible,
 					onPress = view:Handler(function()
-						if env.Layout:PanelState("file:main", sid) == "visible" then
-							env.Layout:HidePanel("file:main", { sessionId = sid })
-						elseif not commands:Run("file.browse") then
-							env.Layout:TogglePanel("file:main", { sessionId = sid, instance = "open" })
+						local curInst, isVis = findFileTab(sid)
+						if isVis and curInst then
+							env.Layout:HidePanel("file:main", { sessionId = sid, instance = curInst })
+							return
 						end
+						local target = curInst or fileInst or "open"
+						env.Layout:OpenPanel("file:main", { sessionId = sid, instance = target, mode = "select" })
 					end),
 				}),
 			}
@@ -440,10 +468,14 @@ return plugin.defineWindow(function(ctx)
 								return
 							end
 							local active = browser:Active(sid)
+							if active == nil then
+								local tabs = browser:Tabs(sid)
+								active = tabs[1]
+							end
 							if active then
-								env.Layout:OpenPanel("browser:main", { sessionId = sid, instance = active.Id })
+								env.Layout:OpenPanel("browser:main", { sessionId = sid, instance = active.Id, mode = "select" })
 							else
-								commands:Run("browser.open")
+								browser:OpenAsync({ url = "about:blank", sessionId = sid, background = false })
 							end
 						end),
 					})
