@@ -10,17 +10,6 @@ local viewBranches = require("@self/view_branches")
 local viewChanges = require("@self/view_changes")
 local viewDiff = require("@self/view_diff")
 
-local HEADER = table.freeze({
-	direction = "row",
-	align = "center",
-	gap = 6,
-	px = 10,
-	py = 6,
-	fill = "bg-strong",
-	border = "border-weak",
-	borderSides = { 0, 0, 1, 0 },
-})
-
 local TAB_BAR = table.freeze({
 	direction = "row",
 	align = "center",
@@ -71,6 +60,7 @@ return plugin.defineWindow(function(ctx)
 		GraphScopeStore = store:Value("graph-scope", "all" :: state.GraphScope),
 		GraphSplitStore = store:Value("graph-split", 320),
 		DiffSplitStore = store:Value("diff-split", 420),
+		ChangesTreeStore = store:Value("changes-tree", true),
 		Repos = {},
 	}
 
@@ -167,10 +157,9 @@ return plugin.defineWindow(function(ctx)
 		}, children)
 	end
 
-	local function renderHeader(view: View, dir: string, repo: state.RepoState): UiNode
+	local function renderTopBar(view: View, dir: string, repo: state.RepoState): UiNode
 		local branchLabel = repo.status.branch
 			or (if repo.status.detached then env.I18n:T("branches.detached") else "Git")
-		local isRepo = repo.status.repo
 
 		local syncParts: { UiNode } = {}
 		if repo.status.ahead > 0 then
@@ -180,26 +169,29 @@ return plugin.defineWindow(function(ctx)
 			table.insert(syncParts, ui.text(`↓{repo.status.behind}`, { size = 11, color = "status-warning", mono = true, tabular = true }))
 		end
 
-		return ui.frame(HEADER, {
+		return ui.frame(TAB_BAR, {
 			ui.pill({
 				text = branchLabel,
 				icon = "git-branch",
 				tone = if repo.status.merging then "danger" elseif repo.status.detached then "warning" else "accent",
+				maxW = 220,
 				onPress = view:Handler(function()
-					if isRepo then
-						actions.checkoutPicker(env, dir)
-					end
+					actions.checkoutPicker(env, dir)
 				end),
 			}),
-			ui.row({ gap = 4, align = "center" }, syncParts),
+			ui.box({ w = 1, h = 16, fill = "border-weak", mx = 2 }),
+			renderTabButton(view, "graph", env.I18n:T("tab.graph"), "git-commit", nil),
+			renderTabButton(view, "branches", env.I18n:T("tab.branches"), "git-branch", #repo.branches.locals),
+			renderTabButton(view, "changes", env.I18n:T("tab.changes"), "git-merge", #repo.status.changes),
 			ui.spacer({ grow = 1 }),
+			ui.row({ gap = 4, align = "center" }, syncParts),
 			if repo.loading or repo.busy then ui.loader({ w = 13, h = 13 }) else ui.spacer({ w = 0 }),
 			ui.iconButton({
 				icon = "fetch",
 				label = env.I18n:T("action.fetch"),
 				help = env.I18n:T("action.fetch"),
 				size = "small",
-				disabled = (not isRepo) or repo.busy,
+				disabled = repo.busy,
 				onPress = view:Handler(function()
 					actions.fetch(env, dir)
 				end),
@@ -209,7 +201,7 @@ return plugin.defineWindow(function(ctx)
 				label = env.I18n:T("action.pull"),
 				help = env.I18n:T("action.pull"),
 				size = "small",
-				disabled = (not isRepo) or repo.busy,
+				disabled = repo.busy,
 				onPress = view:Handler(function()
 					actions.pull(env, dir, false)
 				end),
@@ -219,7 +211,7 @@ return plugin.defineWindow(function(ctx)
 				label = env.I18n:T("action.push"),
 				help = env.I18n:T("action.push"),
 				size = "small",
-				disabled = (not isRepo) or repo.busy or repo.status.detached,
+				disabled = repo.busy or repo.status.detached,
 				onPress = view:Handler(function()
 					actions.push(env, dir)
 				end),
@@ -288,11 +280,8 @@ return plugin.defineWindow(function(ctx)
 			local memoVersion = `{env.Changed:Version()}:{env.CommitEditor:Version()}:{env.FilterEditor:Version()}:{if env.Theme:IsDark() then "d" else "l"}:{env.I18n:Locale()}:{math.floor(props.width)}:{math.floor(props.height)}:{svgReady}`
 
 			return view:Memo(memoKey, memoVersion, function()
-				local header = renderHeader(view, dir, repo)
-
 				if not repo.loaded then
 					return ui.col({ grow = 1, w = "full", h = "full", fill = "bg-base" }, {
-						header,
 						ui.col({ grow = 1, center = true, gap = 8 }, {
 							ui.loader(),
 						}),
@@ -301,7 +290,6 @@ return plugin.defineWindow(function(ctx)
 
 				if not repo.status.repo then
 					return ui.col({ grow = 1, w = "full", h = "full", fill = "bg-base" }, {
-						header,
 						ui.col({ grow = 1, center = true, gap = 6, pad = 20 }, {
 							ui.icon("git-branch", { size = 24, color = "icon-weaker" }),
 							ui.text(env.I18n:T("empty.notRepo"), { size = 13, weight = "medium", color = "text-weak" }),
@@ -311,12 +299,7 @@ return plugin.defineWindow(function(ctx)
 				end
 
 				local activeTab: state.MainTab = env.TabStore:Get()
-				local tabBar = ui.frame(TAB_BAR, {
-					renderTabButton(view, "graph", env.I18n:T("tab.graph"), "git-commit", nil),
-					renderTabButton(view, "branches", env.I18n:T("tab.branches"), "git-branch", #repo.branches.locals),
-					renderTabButton(view, "changes", env.I18n:T("tab.changes"), "git-merge", #repo.status.changes),
-					ui.spacer({ grow = 1 }),
-				})
+				local tabBar = renderTopBar(view, dir, repo)
 
 				local showDiff = repo.activeDiff ~= nil or repo.loadingDiff
 				local horizontalDiff = props.width >= 760
@@ -365,7 +348,6 @@ return plugin.defineWindow(function(ctx)
 				end
 
 				return ui.col({ grow = 1, w = "full", h = "full", fill = "bg-base", clip = true }, {
-					header,
 					body,
 				})
 			end)

@@ -54,6 +54,18 @@ local HASH_TEXT = table.freeze({
 	noWrap = true,
 })
 
+local HEADER_TEXT = table.freeze({
+	size = 10,
+	weight = "medium",
+	color = "text-weaker",
+	noWrap = true,
+})
+
+-- Fixed column widths keep the author, relative date and hash from overlapping.
+local AUTHOR_W = 118
+local DATE_W = 104
+local HASH_W = 64
+
 local FILE_ROW = table.freeze({
 	direction = "row",
 	align = "center",
@@ -418,16 +430,29 @@ function viewGraph.render(view: View, env: state.Env, sessionId: string, dir: st
 					for ri = 1, math.min(#c.refs, 4) do
 						table.insert(refNodes, refBadge(c.refs[ri], laneHex))
 					end
-					table.insert(rowChildren, ui.row({ gap = 4, align = "center" }, refNodes))
+					table.insert(
+						rowChildren,
+						ui.row({ gap = 4, align = "center", shrink = true, maxW = 260, clip = true }, refNodes)
+					)
 				end
 
 				table.insert(rowChildren, ui.text(c.subject, SUBJECT))
 
 				if not compact then
-					table.insert(rowChildren, ui.text(c.author, META, { maxW = 110, truncate = true }))
-					table.insert(rowChildren, ui.text(state.formatRelativeDate(env, c.timestampMs), META, { w = 54, textAlign = "end" }))
+					table.insert(
+						rowChildren,
+						ui.text(c.author, META, { w = AUTHOR_W, truncate = true })
+					)
+					table.insert(
+						rowChildren,
+						ui.text(state.formatRelativeDate(env, c.timestampMs), META, {
+							w = DATE_W,
+							textAlign = "end",
+							truncate = true,
+						})
+					)
 				end
-				table.insert(rowChildren, ui.text(c.short, HASH_TEXT))
+				table.insert(rowChildren, ui.text(c.short, HASH_TEXT, { w = HASH_W, textAlign = "end" }))
 
 				return ui.frame(ROW_BASE, {
 					key = `commit:{c.hash}`,
@@ -442,7 +467,41 @@ function viewGraph.render(view: View, env: state.Env, sessionId: string, dir: st
 			end
 		)
 
+		local headerCells: { UiNode } = {}
+		if showGraph then
+			table.insert(headerCells, ui.text(env.I18n:T("graph.columns.graph"), HEADER_TEXT, { w = graphW, truncate = true }))
+		end
+		table.insert(
+			headerCells,
+			ui.text(env.I18n:T("graph.columns.message"), HEADER_TEXT, { grow = 1, shrink = true, truncate = true })
+		)
+		if not compact then
+			table.insert(
+				headerCells,
+				ui.text(env.I18n:T("graph.columns.author"), HEADER_TEXT, { w = AUTHOR_W, truncate = true })
+			)
+			table.insert(
+				headerCells,
+				ui.text(env.I18n:T("graph.columns.date"), HEADER_TEXT, { w = DATE_W, textAlign = "end", truncate = true })
+			)
+		end
+		table.insert(
+			headerCells,
+			ui.text(env.I18n:T("graph.columns.hash"), HEADER_TEXT, { w = HASH_W, textAlign = "end", truncate = true })
+		)
+
 		local listChildren: { UiNode } = {
+			ui.frame({
+				direction = "row",
+				align = "center",
+				gap = 6,
+				pl = 4,
+				pr = 8,
+				py = 4,
+				fill = "bg-weak",
+				border = "border-weak",
+				borderSides = { 0, 0, 1, 0 },
+			}, headerCells),
 			ui.col({ grow = 1, w = "full", scrollY = true }, rowNodes),
 		}
 

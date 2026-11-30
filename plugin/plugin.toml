@@ -26,5 +26,9 @@ name = "graph-split"
 scope = "global"
 
 [[stores]]
+name = "changes-tree"
+scope = "global"
+
+[[stores]]
 name = "diff-split"
 scope = "global"

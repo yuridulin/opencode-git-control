@@ -42,6 +42,7 @@ export type RepoState = {
 	loadingDiff: boolean,
 	amend: boolean,
 	expandedGroups: { [string]: boolean },
+	collapsedDirs: { [string]: boolean },
 }
 
 export type Env = {
@@ -66,6 +67,7 @@ export type Env = {
 	GraphScopeStore: StoreValue<GraphScope>,
 	GraphSplitStore: StoreValue<number>,
 	DiffSplitStore: StoreValue<number>,
+	ChangesTreeStore: StoreValue<boolean>,
 	Repos: { [string]: RepoState },
 }
 
@@ -122,6 +124,7 @@ function state.getRepo(env: Env, dir: string): RepoState
 		loadingDiff = false,
 		amend = false,
 		expandedGroups = { locals = true },
+		collapsedDirs = {},
 	}
 	env.Repos[dir] = created
 	return created

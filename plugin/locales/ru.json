@@ -35,6 +35,11 @@
   "graph.loadMore": "Загрузить ещё (+100)",
   "graph.parents": "Родителей",
   "graph.files": "Файлы ({{count}})",
+  "graph.columns.graph": "Граф",
+  "graph.columns.message": "Сообщение",
+  "graph.columns.author": "Автор",
+  "graph.columns.date": "Дата",
+  "graph.columns.hash": "Хэш",
 
   "menu.checkout": "Переключиться",
   "menu.checkoutCommit": "Checkout коммита (detached HEAD)",
@@ -76,6 +81,9 @@
   "changes.discard": "Откатить изменения",
   "changes.stageAll": "Все в индекс",
   "changes.unstageAll": "Снять все",
+  "changes.title": "Изменения",
+  "changes.treeView": "Дерево",
+  "changes.flatView": "Плоский список",
 
   "diff.split": "Split diff",
   "diff.unified": "Unified diff",

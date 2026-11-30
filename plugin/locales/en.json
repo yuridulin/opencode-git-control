@@ -35,6 +35,11 @@
   "graph.loadMore": "Load more (+100)",
   "graph.parents": "Parents",
   "graph.files": "Files ({{count}})",
+  "graph.columns.graph": "Graph",
+  "graph.columns.message": "Message",
+  "graph.columns.author": "Author",
+  "graph.columns.date": "Date",
+  "graph.columns.hash": "Hash",
 
   "menu.checkout": "Checkout",
   "menu.checkoutCommit": "Checkout commit (detached HEAD)",
@@ -76,6 +81,9 @@
   "changes.discard": "Discard changes",
   "changes.stageAll": "Stage all",
   "changes.unstageAll": "Unstage all",
+  "changes.title": "Changes",
+  "changes.treeView": "Tree view",
+  "changes.flatView": "Flat list",
 
   "diff.split": "Split diff",
   "diff.unified": "Unified diff",
