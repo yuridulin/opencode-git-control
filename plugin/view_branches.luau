@@ -55,6 +55,15 @@ local function openLocalBranchMenu(
 	local items: { MenuEntry } = {}
 	if not branch.current then
 		table.insert(items, { id = "checkout", title = env.I18n:T("menu.checkout"), icon = "git-branch" })
+		local upstream = branch.upstream
+		if upstream then
+			table.insert(items, {
+				id = "pull-incoming",
+				title = env.I18n:T("menu.pullIncoming", { upstream = upstream }),
+				detail = if branch.behind > 0 then `↓{branch.behind}` else nil,
+				icon = "pull",
+			})
+		end
 		table.insert(items, { id = "merge", title = env.I18n:T("menu.mergeInto", { current = current }), icon = "git-merge" })
 		table.insert(items, { id = "merge-ff", title = env.I18n:T("menu.mergeFfInto", { current = current }), icon = "git-merge" })
 		table.insert(items, { kind = "separator" })
@@ -79,6 +88,8 @@ local function openLocalBranchMenu(
 	})
 	if picked == "checkout" then
 		actions.checkout(env, dir, branch.name)
+	elseif picked == "pull-incoming" then
+		actions.updateBranchFromUpstream(env, dir, branch.name, branch.upstream)
 	elseif picked == "merge" then
 		actions.merge(env, dir, branch.name, false)
 	elseif picked == "merge-ff" then

@@ -115,6 +115,13 @@ export type GitActionResult = {
 	error: string?,
 }
 
+export type GitUpdateBranchResult = {
+	ok: boolean,
+	updated: boolean,
+	count: number,
+	error: string?,
+}
+
 local TIMEOUT_LOCAL = 30
 local TIMEOUT_NETWORK = 120
 local GIT_ENV: { [string]: string } = {
@@ -987,6 +994,54 @@ function git.fetch(proc: ProcessService, dir: string, remote: string?): GitActio
 		return { ok = false, error = errMessage(out) }
 	end
 	return { ok = true }
+end
+
+-- Fast-forwards a non-current local branch to its upstream without checking it out.
+-- Uses a fetch refspec, so git itself refuses the update when the branch has diverged.
+function git.updateBranchFromUpstream(
+	proc: ProcessService,
+	dir: string,
+	branch: string,
+	upstream: string
+): GitUpdateBranchResult
+	-- Upstream is "remote/branch", but a remote name may itself contain slashes.
+	local remote: string? = nil
+	for _, name in git.remotes(proc, dir) do
+		if string.sub(upstream, 1, #name + 1) == name .. "/" and (remote == nil or #name > #remote) then
+			remote = name
+		end
+	end
+	local resolvedRemote: string
+	local upstreamBranch: string
+	if remote then
+		resolvedRemote = remote
+		upstreamBranch = string.sub(upstream, #remote + 2)
+	else
+		-- A local upstream ("main" tracking another local branch): fetch from this repository.
+		resolvedRemote = "."
+		upstreamBranch = upstream
+	end
+	if upstreamBranch == "" then
+		return { ok = false, updated = false, count = 0, error = `Cannot parse upstream '${upstream}'` }
+	end
+
+	local beforeOut = run(proc, dir, { "rev-parse", "--verify", "-q", `refs/heads/${branch}` })
+	local before = if beforeOut.ok then trim(beforeOut.stdout) else ""
+
+	local out = run(proc, dir, { "fetch", resolvedRemote, `${upstreamBranch}:refs/heads/${branch}` }, TIMEOUT_NETWORK)
+	if not out.ok then
+		return { ok = false, updated = false, count = 0, error = errMessage(out) }
+	end
+
+	local afterOut = run(proc, dir, { "rev-parse", "--verify", "-q", `refs/heads/${branch}` })
+	local after = if afterOut.ok then trim(afterOut.stdout) else ""
+	if before == "" or after == "" or before == after then
+		return { ok = true, updated = false, count = 0 }
+	end
+
+	local countOut = run(proc, dir, { "rev-list", "--count", `${before}..${after}` })
+	local count = if countOut.ok then tonumber(trim(countOut.stdout)) or 0 else 0
+	return { ok = true, updated = true, count = count }
 end
 
 function git.merge(proc: ProcessService, dir: string, branch: string, ffOnly: boolean): GitMergeResult

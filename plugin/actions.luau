@@ -328,6 +328,44 @@ function actions.pullFromRemoteBranch(env: state.Env, dir: string, remoteBranch:
 	end)
 end
 
+-- Pulls incoming commits into a non-current local branch without checking it out.
+-- The branch is fast-forwarded to its upstream; a diverged branch is left untouched.
+function actions.updateBranchFromUpstream(env: state.Env, dir: string, branch: string, upstream: string?)
+	local repo = state.getRepo(env, dir)
+	if branch == repo.branches.current then
+		actions.pull(env, dir, true)
+		return
+	end
+	if upstream == nil or upstream == "" then
+		showError(env, `Branch '${branch}' has no upstream`)
+		return
+	end
+
+	withBusy(env, dir, "pull-branch", function()
+		local res = git.updateBranchFromUpstream(env.Process, dir, branch, upstream)
+		if not res.ok then
+			local msg = res.error or ""
+			if string.find(msg, "non-fast-forward", 1, true) or string.find(msg, "rejected", 1, true) then
+				env.Toast:Show({
+					title = env.I18n:T("toast.branchDiverged", { branch = branch, upstream = upstream }),
+					variant = "error",
+				})
+			else
+				showError(env, msg)
+			end
+			return
+		end
+		if res.updated and res.count > 0 then
+			env.Toast:Success(env.I18n:T("toast.branchIncoming", { branch = branch, upstream = upstream, count = res.count }))
+		elseif res.updated then
+			env.Toast:Success(env.I18n:T("toast.branchUpdated", { branch = branch, upstream = upstream }))
+		else
+			env.Toast:Info(env.I18n:T("toast.branchUpToDate", { branch = branch, upstream = upstream }))
+		end
+		actions.refresh(env, dir, true)
+	end)
+end
+
 local function findLocalBranch(repo: state.RepoState, name: string): git.GitLocalBranch?
 	for _, b in repo.branches.locals do
 		if b.name == name then
